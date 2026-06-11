@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Suivi des accès MOOC — Concilian</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif; background: #f8fafc; color: #0f172a; line-height: 1.5; }
+  .wrap { max-width: 1000px; margin: 0 auto; padding: 32px 20px 60px; }
+  .eyebrow { font-size: 11px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; color: #1d4ed8; margin-bottom: 4px; }
+  h1 { font-size: 24px; letter-spacing: -.02em; }
+  .sub { font-size: 14px; color: #64748b; margin-top: 4px; }
+  .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px; margin-top: 20px; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+  .label { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #64748b; }
+  .big { font-size: 38px; font-weight: 700; letter-spacing: -.02em; }
+  .muted { color: #94a3b8; font-weight: 500; }
+  .chip { font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; border: 1px solid; }
+  .chip.ok { background:#ecfdf5; color:#047857; border-color:#a7f3d0; }
+  .chip.warn { background:#fffbeb; color:#b45309; border-color:#fde68a; }
+  .chip.over { background:#fff1f2; color:#be123c; border-color:#fecdd3; }
+  .bar { height: 12px; background: #f1f5f9; border-radius: 999px; overflow: hidden; margin-top: 4px; }
+  .bar > span { display:block; height:100%; transition: width .4s; border-radius:999px; }
+  .fill-ok { background:#10b981; } .fill-warn { background:#f59e0b; } .fill-over { background:#f43f5e; } .fill-blue { background:#2563eb; }
+  .row { display:flex; align-items:center; gap:12px; margin-top:10px; }
+  .row .name { width: 220px; flex-shrink:0; font-size:14px; color:#334155; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .row .minibar { flex:1; height:8px; background:#f1f5f9; border-radius:999px; overflow:hidden; }
+  .row .n { width:28px; text-align:right; font-weight:600; font-variant-numeric:tabular-nums; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .full { grid-column:1 / -1; }
+  label.f { display:block; font-size:12px; font-weight:500; color:#475569; margin-bottom:4px; }
+  input, select, textarea { width:100%; border:1px solid #cbd5e1; border-radius:8px; padding:9px 11px; font-size:14px; font-family:inherit; }
+  input:focus, select:focus, textarea:focus { outline:none; border-color:#2563eb; box-shadow:0 0 0 2px #bfdbfe; }
+  textarea { font-family: ui-monospace, "Courier New", monospace; resize:vertical; }
+  .btn { width:100%; background:#1d4ed8; color:#fff; border:none; font-weight:600; padding:11px; border-radius:8px; font-size:14px; cursor:pointer; }
+  .btn:hover { background:#1e40af; }
+  .btn:disabled { background:#cbd5e1; cursor:not-allowed; }
+  .tabs { display:flex; gap:4px; }
+  .tab { font-size:12px; font-weight:500; padding:5px 11px; border-radius:7px; border:none; background:transparent; color:#64748b; cursor:pointer; }
+  .tab.active { background:#0f172a; color:#fff; }
+  .head { display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; flex-wrap:wrap; gap:8px; }
+  .msg { margin-top:12px; font-size:14px; padding:9px 12px; border-radius:8px; border:1px solid; }
+  .msg.ok { background:#ecfdf5; color:#047857; border-color:#a7f3d0; }
+  .msg.err { background:#fff1f2; color:#be123c; border-color:#fecdd3; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th { text-align:left; font-weight:600; padding:8px 6px; border-bottom:1px solid #e2e8f0; font-size:12px; color:#475569; }
+  td { padding:7px 6px; border-bottom:1px solid #f1f5f9; }
+  .cellbtn { width:28px; height:28px; border:none; border-radius:7px; font-size:14px; font-weight:700; cursor:pointer; background:transparent; color:#e2e8f0; }
+  .cellbtn:hover { background:#f1f5f9; color:#94a3b8; }
+  .cellbtn.on { background:#d1fae5; color:#047857; }
+  .cellbtn.on:hover { background:#a7f3d0; }
+  .cellbtn:disabled { cursor:not-allowed; color:#e2e8f0; background:transparent; }
+  .scroll { overflow-x:auto; }
+  .scrollY { max-height:380px; overflow-y:auto; }
+  .link { font-size:12px; font-weight:600; color:#1d4ed8; border:1px solid #bfdbfe; border-radius:7px; padding:5px 10px; background:#fff; cursor:pointer; }
+  .link:hover { border-color:#93c5fd; }
+  .rm { font-size:12px; color:#f43f5e; font-weight:500; border:none; background:none; cursor:pointer; }
+  .rm:hover { color:#be123c; }
+  .tiny { font-size:12px; color:#94a3b8; margin-top:6px; }
+  @media (max-width:640px){ .grid{grid-template-columns:1fr;} .row .name{width:130px;} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div>
+    <p class="eyebrow">Suivi des accès — Concilian</p>
+    <h1>Inscriptions aux MOOC</h1>
+    <p class="sub">1 accès = 1 stagiaire sur 1 MOOC. La limite contractuelle est de 200 accès au total.</p>
+  </div>
+
+  <div class="card" id="jauge"></div>
+  <div class="card" id="parmooc"></div>
+
+  <div class="card">
+    <div class="head">
+      <span class="label">Ajouter un accès</span>
+      <div class="tabs">
+        <button class="tab active" id="tab-un" data-action="tab" data-tab="un">Un stagiaire</button>
+        <button class="tab" id="tab-lot" data-action="tab" data-tab="lot">Coller une liste</button>
+      </div>
+    </div>
+
+    <div id="form-un">
+      <div class="grid">
+        <div><label class="f">Nom</label><input id="i-nom" placeholder="DUPONT"></div>
+        <div><label class="f">Prénom</label><input id="i-prenom" placeholder="Marie"></div>
+        <div class="full"><label class="f">Email</label><input id="i-email" type="email" placeholder="marie.dupont.concilian@cgifinance.fr"></div>
+        <div class="full"><label class="f">MOOC</label><select id="i-mooc"></select></div>
+        <div class="full"><button class="btn" data-action="add">Ajouter l'accès</button></div>
+      </div>
+    </div>
+
+    <div id="form-lot" style="display:none;">
+      <label class="f">MOOC de destination</label>
+      <select id="l-mooc" style="margin-bottom:12px;"></select>
+      <label class="f">Collez les lignes reçues de l'entreprise (Nom, Prénom, Email — séparés par une tabulation)</label>
+      <textarea id="l-texte" rows="5" placeholder="DUPONT	Marie	marie.dupont.concilian@cgifinance.fr"></textarea>
+      <button class="btn" style="margin-top:12px;" data-action="import">Importer la liste</button>
+      <p class="tiny">Les doublons (même email déjà sur ce MOOC) sont automatiquement ignorés.</p>
+    </div>
+
+    <div id="msg"></div>
+  </div>
+
+  <div class="card">
+    <div class="head"><span class="label">Matrice stagiaires / MOOC</span><span id="nbstag" class="tiny" style="margin:0;"></span></div>
+    <p class="tiny" style="margin-top:0;margin-bottom:10px;">Cliquez une case pour assigner ou retirer un stagiaire d'un MOOC.</p>
+    <div class="scroll"><table id="matrice"></table></div>
+  </div>
+
+  <div class="card">
+    <div class="head">
+      <span class="label" id="nbinscr">Détail des inscriptions</span>
+      <button class="link" data-action="export">Exporter en CSV (Excel)</button>
+    </div>
+    <div class="scroll scrollY"><table id="liste"></table></div>
+  </div>
+</div>
+
+<script>
+const PLAFOND = 200;
+const KEY = "suivi_mooc_v1";
+const MOOCS = [
+  { nom: "MOOC SURENDETTEMENT", court: "Surendet." },
+  { nom: "MOOC PROCEDURES COLLECTIVES", court: "Proc. coll." },
+  { nom: "MOOC SUCCESSIONS", court: "Successions" },
+  { nom: "MOOC PROCESS AUTO", court: "Process auto" },
+  { nom: "MOOC GESTION DU TEMPS ET ORGANISATION", court: "Gestion temps" },
+];
+const SEED = [
+  ["ZIDOL GBODONON","Osiris Re","osiris-re.zidol.concilian@cgifinance.fr","MOOC SURENDETTEMENT"],
+  ["SINGEZ","NICOLAS","nicolas.singez.concilian@cgifinance.fr","MOOC SURENDETTEMENT"],
+  ["MEGHRANI","YAMINE","yamine.meghrani.concilian@cgifinance.fr","MOOC SURENDETTEMENT"],
+  ["VINZANT","MURIEL","muriel.vinzant.concilian@cgifinance.fr","MOOC SURENDETTEMENT"],
+  ["JOUMIER","VICTOR","victor.joumier.concilian@cgifinance.fr","MOOC SURENDETTEMENT"],
+  ["JOUMIER","VICTOR","victor.joumier.concilian@cgifinance.fr","MOOC PROCEDURES COLLECTIVES"],
+  ["BADART","Héloïse","heloise.badart.concilian@cgifinance.fr","MOOC PROCEDURES COLLECTIVES"],
+  ["VAN ASSEL","CAROLINE","caroline.van-assel.concilian@cgifinance.fr","MOOC PROCEDURES COLLECTIVES"],
+  ["JOUMIER","VICTOR","victor.joumier.concilian@cgifinance.fr","MOOC SUCCESSIONS"],
+  ["BLAS","Véronique","veronique.blas.concilian@cgifinance.fr","MOOC SUCCESSIONS"],
+  ["MARKEY","LEA","lea.markey.concilian@cgifinance.fr","MOOC SUCCESSIONS"],
+  ["JOUMIER","VICTOR","victor.joumier.concilian@cgifinance.fr","MOOC PROCESS AUTO"],
+  ["BADART","Héloïse","heloise.badart.concilian@cgifinance.fr","MOOC PROCESS AUTO"],
+  ["VAN ASSEL","CAROLINE","caroline.van-assel.concilian@cgifinance.fr","MOOC PROCESS AUTO"],
+  ["ZIDOL GBODONON","Osiris Re","osiris-re.zidol.concilian@cgifinance.fr","MOOC PROCESS AUTO"],
+  ["JOUMIER","VICTOR","victor.joumier.concilian@cgifinance.fr","MOOC GESTION DU TEMPS ET ORGANISATION"],
+  ["VAN ASSEL","CAROLINE","caroline.van-assel.concilian@cgifinance.fr","MOOC GESTION DU TEMPS ET ORGANISATION"],
+  ["ZIDOL GBODONON","Osiris Re","osiris-re.zidol.concilian@cgifinance.fr","MOOC GESTION DU TEMPS ET ORGANISATION"],
+  ["MARKEY","LEA","lea.markey.concilian@cgifinance.fr","MOOC GESTION DU TEMPS ET ORGANISATION"],
+  ["BEN MOHAMED","Hazem","hazem.ben-mohamed.concilian@cgifinance.fr","MOOC GESTION DU TEMPS ET ORGANISATION"],
+  ["OULLA MAINKPAON","Nelly","mainkpaon-nelly.oulla.concilian@cgifinance.fr","MOOC GESTION DU TEMPS ET ORGANISATION"],
+  ["GROLEWSKI","ALEXANDRE","alexandre.grolewski.concilian@cgifinance.fr","MOOC GESTION DU TEMPS ET ORGANISATION"],
+].map(r => ({ nom:r[0], prenom:r[1], email:r[2], mooc:r[3] }));
+
+const norm = s => (s||"").trim().toLowerCase();
+const valideEmail = e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test((e||"").trim());
+const esc = s => (s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+
+let state = [];
+try { const raw = localStorage.getItem(KEY); state = raw ? JSON.parse(raw) : SEED.slice(); }
+catch(e){ state = SEED.slice(); }
+if (!localStorage.getItem(KEY)) save();
+
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e){} }
+function existe(email, mooc){ return state.some(i => norm(i.email)===norm(email) && i.mooc===mooc); }
+function ajouter(e){
+  if (state.length >= PLAFOND) return { ok:false, msg:"Plafond de 200 accès atteint. Aucun ajout possible." };
+  if (existe(e.email, e.mooc)) return { ok:false, msg:"Ce stagiaire est déjà inscrit sur ce MOOC." };
+  state.push(e); save(); return { ok:true };
+}
+function retirer(email, mooc){ state = state.filter(i => !(norm(i.email)===norm(email) && i.mooc===mooc)); save(); render(); }
+
+function stagiaires(){
+  const m = new Map();
+  state.forEach(i => {
+    const k = norm(i.email);
+    if (!m.has(k)) m.set(k, { nom:i.nom, prenom:i.prenom, email:i.email, moocs:new Set() });
+    m.get(k).moocs.add(i.mooc);
+  });
+  return [...m.values()].sort((a,b)=>(a.nom+a.prenom).localeCompare(b.nom+b.prenom,"fr"));
+}
+
+function setMsg(type, text){ document.getElementById("msg").innerHTML = text ? `<div class="msg ${type}">${esc(text)}</div>` : ""; }
+
+function fillSelect(el){ el.innerHTML = MOOCS.map(m=>`<option value="${esc(m.nom)}">${esc(m.nom)}</option>`).join(""); }
+fillSelect(document.getElementById("i-mooc"));
+fillSelect(document.getElementById("l-mooc"));
+
+function render(){
+  const total = state.length, restants = PLAFOND - total;
+  // Jauge
+  let cls="ok", etiq="OK";
+  if (total>PLAFOND){cls="over";etiq="Dépassement";}
+  else if (total===PLAFOND){cls="warn";etiq="Plafond atteint";}
+  else if (restants<=20){cls="warn";etiq="Bientôt plein";}
+  const pct = Math.min(100,(total/PLAFOND)*100);
+  document.getElementById("jauge").innerHTML = `
+    <div style="display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
+      <div>
+        <span class="big">${total}</span> <span class="muted" style="font-size:18px;">/ ${PLAFOND} accès</span>
+        <div class="tiny" style="margin-top:2px;">${stagiaires().length} stagiaires distincts</div>
+      </div>
+      <span class="chip ${cls}">${etiq}</span>
+    </div>
+    <div class="bar"><span class="fill-${cls}" style="width:${pct}%"></span></div>
+    <p class="tiny">${restants>=0 ? `<b style="color:#334155">${restants}</b> accès encore disponibles`
+                                  : `<b style="color:#e11d48">${-restants}</b> accès au-delà de la limite`}</p>`;
+
+  // Par MOOC
+  const cnt = {}; MOOCS.forEach(m=>cnt[m.nom]=0); state.forEach(i=>cnt[i.mooc]=(cnt[i.mooc]||0)+1);
+  const maxc = Math.max(1, ...MOOCS.map(m=>cnt[m.nom]));
+  document.getElementById("parmooc").innerHTML = `<span class="label">Accès par MOOC</span>` +
+    MOOCS.map(m=>`<div class="row"><span class="name" title="${esc(m.nom)}">${esc(m.nom.replace("MOOC ",""))}</span>
+      <span class="minibar"><span class="fill-blue" style="display:block;height:100%;width:${(cnt[m.nom]/maxc)*100}%"></span></span>
+      <span class="n">${cnt[m.nom]}</span></div>`).join("");
+
+  // Matrice
+  const st = stagiaires();
+  document.getElementById("nbstag").textContent = st.length + " stagiaires";
+  const plein = total>=PLAFOND;
+  let thead = `<tr><th>Nom</th><th>Prénom</th>` + MOOCS.map(m=>`<th style="text-align:center" title="${esc(m.nom)}">${esc(m.court)}</th>`).join("") + `<th style="text-align:center">Nb</th></tr>`;
+  let tbody = st.length===0 ? `<tr><td colspan="${MOOCS.length+3}" style="text-align:center;color:#94a3b8;padding:24px;">Aucun stagiaire pour le moment.</td></tr>`
+    : st.map(s=>`<tr><td style="font-weight:500">${esc(s.nom)}</td><td style="color:#475569">${esc(s.prenom)}</td>` +
+      MOOCS.map(m=>{ const on=s.moocs.has(m.nom);
+        return `<td style="text-align:center"><button class="cellbtn ${on?'on':''}" data-action="toggle" data-email="${esc(s.email)}" data-mooc="${esc(m.nom)}" ${(!on&&plein)?'disabled':''} title="${on?'Retirer de ce MOOC':'Assigner à ce MOOC'}">${on?'✓':'+'}</button></td>`;
+      }).join("") + `<td style="text-align:center;font-weight:600">${s.moocs.size}</td></tr>`).join("");
+  document.getElementById("matrice").innerHTML = thead + tbody;
+
+  // Liste
+  document.getElementById("nbinscr").textContent = `Détail des inscriptions (${total})`;
+  const tri = state.slice().sort((a,b)=>a.mooc.localeCompare(b.mooc)||a.nom.localeCompare(b.nom,"fr"));
+  document.getElementById("liste").innerHTML = tri.map(i=>`<tr>
+      <td style="white-space:nowrap"><b>${esc(i.nom)}</b> <span style="color:#64748b">${esc(i.prenom)}</span></td>
+      <td style="color:#94a3b8;font-size:12px">${esc(i.email)}</td>
+      <td style="color:#475569;font-size:12px;white-space:nowrap">${esc(i.mooc.replace("MOOC ",""))}</td>
+      <td style="text-align:right"><button class="rm" data-action="remove" data-email="${esc(i.email)}" data-mooc="${esc(i.mooc)}">Retirer</button></td>
+    </tr>`).join("");
+
+  document.querySelector('[data-action="add"]').disabled = plein;
+  if (plein) document.querySelector('[data-action="add"]').textContent = "Plafond atteint";
+}
+
+function exportCSV(){
+  const head = "Nom;Prénom;Email;MOOC";
+  const lignes = state.map(i=>[i.nom,i.prenom,i.email,i.mooc].map(c=>`"${(c||"").replace(/"/g,'""')}"`).join(";"));
+  const csv = "\uFEFF" + [head,...lignes].join("\r\n");
+  const url = URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8;"}));
+  const a = document.createElement("a"); a.href=url; a.download="inscriptions_mooc.csv"; a.click();
+  URL.revokeObjectURL(url);
+}
+
+// Pré-remplissage du nom/prénom si l'email est déjà connu
+document.getElementById("i-email").addEventListener("input", e=>{
+  const t = stagiaires().find(s=>norm(s.email)===norm(e.target.value));
+  if (t && !document.getElementById("i-nom").value && !document.getElementById("i-prenom").value){
+    document.getElementById("i-nom").value = t.nom;
+    document.getElementById("i-prenom").value = t.prenom;
+  }
+});
+
+document.addEventListener("click", e=>{
+  const el = e.target.closest("[data-action]"); if(!el) return;
+  const a = el.dataset.action;
+  if (a==="tab"){
+    const un = el.dataset.tab==="un";
+    document.getElementById("form-un").style.display = un?"block":"none";
+    document.getElementById("form-lot").style.display = un?"none":"block";
+    document.getElementById("tab-un").classList.toggle("active",un);
+    document.getElementById("tab-lot").classList.toggle("active",!un);
+    setMsg("","");
+  }
+  else if (a==="add"){
+    const nom=document.getElementById("i-nom").value.trim();
+    const prenom=document.getElementById("i-prenom").value.trim();
+    const email=document.getElementById("i-email").value.trim();
+    const mooc=document.getElementById("i-mooc").value;
+    if(!nom||!prenom||!email) return setMsg("err","Renseignez le nom, le prénom et l'email.");
+    if(!valideEmail(email)) return setMsg("err","L'adresse email n'est pas valide.");
+    const r=ajouter({nom,prenom,email,mooc});
+    if(!r.ok) return setMsg("err",r.msg);
+    setMsg("ok",`${prenom} ${nom} ajouté·e sur « ${mooc.replace("MOOC ","")} ».`);
+    document.getElementById("i-nom").value=""; document.getElementById("i-prenom").value=""; document.getElementById("i-email").value="";
+    render();
+  }
+  else if (a==="import"){
+    const mooc=document.getElementById("l-mooc").value;
+    const lignes=document.getElementById("l-texte").value.split("\n").map(l=>l.trim()).filter(Boolean);
+    let add=0,dup=0,plein=0,err=0;
+    lignes.forEach(l=>{
+      const p = l.split("\t").length>=3 ? l.split("\t") : l.split(/\s{2,}/);
+      if(p.length<3){err++;return;}
+      const em=p[2].trim();
+      if(!valideEmail(em)){err++;return;}
+      const r=ajouter({nom:p[0].trim(),prenom:p[1].trim(),email:em,mooc});
+      if(r.ok)add++; else if(r.msg.indexOf("déjà")>=0)dup++; else plein++;
+    });
+    setMsg(add?"ok":"err",`${add} ajouté(s) · ${dup} doublon(s) ignoré(s) · ${plein} refusé(s) (plafond) · ${err} ligne(s) illisible(s).`);
+    document.getElementById("l-texte").value="";
+    render();
+  }
+  else if (a==="toggle"){
+    const email=el.dataset.email, mooc=el.dataset.mooc;
+    if(existe(email,mooc)){ retirer(email,mooc); }
+    else {
+      const s=stagiaires().find(x=>norm(x.email)===norm(email));
+      const r=ajouter({nom:s.nom,prenom:s.prenom,email:s.email,mooc});
+      if(!r.ok) setMsg("err",r.msg);
+      render();
+    }
+  }
+  else if (a==="remove"){ retirer(el.dataset.email, el.dataset.mooc); }
+  else if (a==="export"){ exportCSV(); }
+});
+
+render();
+</script>
+</body>
+</html>
