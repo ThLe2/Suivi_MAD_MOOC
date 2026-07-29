@@ -39,9 +39,11 @@
   .tab { font-size:12px; font-weight:500; padding:5px 11px; border-radius:7px; border:none; background:transparent; color:#64748b; cursor:pointer; }
   .tab.active { background:#0f172a; color:#fff; }
   .head { display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; flex-wrap:wrap; gap:8px; }
+  .actions { display:flex; gap:6px; flex-wrap:wrap; }
   .msg { margin-top:12px; font-size:14px; padding:9px 12px; border-radius:8px; border:1px solid; }
   .msg.ok { background:#ecfdf5; color:#047857; border-color:#a7f3d0; }
   .msg.err { background:#fff1f2; color:#be123c; border-color:#fecdd3; }
+  .msg.warn { background:#fffbeb; color:#b45309; border-color:#fde68a; }
   table { width:100%; border-collapse:collapse; font-size:14px; }
   th { text-align:left; font-weight:600; padding:8px 6px; border-bottom:1px solid #e2e8f0; font-size:12px; color:#475569; }
   td { padding:7px 6px; border-bottom:1px solid #f1f5f9; }
@@ -54,9 +56,12 @@
   .scrollY { max-height:380px; overflow-y:auto; }
   .link { font-size:12px; font-weight:600; color:#1d4ed8; border:1px solid #bfdbfe; border-radius:7px; padding:5px 10px; background:#fff; cursor:pointer; }
   .link:hover { border-color:#93c5fd; }
+  .link.prune { color:#8C1E70; border-color:#E8DCE5; background:#FAF6F8; }
+  .link.prune:hover { border-color:#C77BAA; }
   .rm { font-size:12px; color:#f43f5e; font-weight:500; border:none; background:none; cursor:pointer; }
   .rm:hover { color:#be123c; }
   .tiny { font-size:12px; color:#94a3b8; margin-top:6px; }
+  #zone-impression { position:fixed; width:0; height:0; border:0; visibility:hidden; }
   @media (max-width:640px){ .grid{grid-template-columns:1fr;} .row .name{width:130px;} }
 </style>
 </head>
@@ -70,6 +75,31 @@
 
   <div class="card" id="jauge"></div>
   <div class="card" id="parmooc"></div>
+
+  <div class="card">
+    <div class="head">
+      <span class="label">Documents à générer</span>
+    </div>
+    <div class="actions">
+      <button class="link prune" data-action="pdf">Générer le PDF de suivi</button>
+      <button class="link" data-action="import-lms">Générer le fichier d'import 360Learning</button>
+    </div>
+    <p class="tiny">Le PDF reprend la synthèse (accès consommés, répartition par MOOC) puis la matrice stagiaires / MOOC. Il s'ouvre dans la fenêtre d'impression du navigateur : choisissez « Enregistrer au format PDF ».<br>Le fichier d'import contient une ligne par stagiaire, rattachée au groupe unique « Concilian — Mise à disposition MOOC Approfondissement ».</p>
+    <div id="msg2"></div>
+  </div>
+
+  <div class="card">
+    <div class="head">
+      <span class="label">Sauvegarde des données</span>
+    </div>
+    <div class="actions">
+      <button class="link" data-action="export">Enregistrer le fichier de données (CSV)</button>
+      <button class="link" data-action="charger">Charger un fichier de données</button>
+      <input type="file" id="i-fichier" accept=".csv,text/csv" style="display:none">
+    </div>
+    <div id="sauvegarde" class="msg warn" style="margin-top:12px;"></div>
+    <p class="tiny">Les données saisies vivent dans ce navigateur uniquement. Le fichier CSV est la véritable sauvegarde : enregistrez-le sur votre Drive après chaque séance de saisie, et rechargez-le au début de la séance suivante (ou sur un autre poste).</p>
+  </div>
 
   <div class="card">
     <div class="head">
@@ -111,15 +141,19 @@
   <div class="card">
     <div class="head">
       <span class="label" id="nbinscr">Détail des inscriptions</span>
-      <button class="link" data-action="export">Exporter en CSV (Excel)</button>
     </div>
     <div class="scroll scrollY"><table id="liste"></table></div>
   </div>
 </div>
 
+<iframe id="zone-impression" title="Zone d'impression"></iframe>
+
 <script>
 const PLAFOND = 250;
 const KEY = "suivi_mooc_v1";
+const KEY_SAVE = "suivi_mooc_derniere_sauvegarde";
+const ORGANISATION = "Concilian";
+const GROUP_ID = "6a451d9aea0e9e106dc9190c"; // Concilian - Mise a disposition MOOC Approfondissement
 const MOOCS = [
   { nom: "MOOC SURENDETTEMENT", court: "Surendet." },
   { nom: "MOOC PROCEDURES COLLECTIVES", court: "Proc. coll." },
@@ -150,11 +184,122 @@ const SEED = [
   ["BEN MOHAMED","Hazem","hazem.ben-mohamed.concilian@cgifinance.fr","MOOC GESTION DU TEMPS ET ORGANISATION"],
   ["OULLA MAINKPAON","Nelly","mainkpaon-nelly.oulla.concilian@cgifinance.fr","MOOC GESTION DU TEMPS ET ORGANISATION"],
   ["GROLEWSKI","ALEXANDRE","alexandre.grolewski.concilian@cgifinance.fr","MOOC GESTION DU TEMPS ET ORGANISATION"],
+  ["AREAL","PEGGY","peggy.areal.concilian@cgifinance.fr","MOOC SURENDETTEMENT"],
+  ["BALLENGHIEN","CATHY","cathy.ballenghien.concilian@cgifinance.fr","MOOC SURENDETTEMENT"],
+  ["BARON","MARGOT","margot.baron.concilian@cgifinance.fr","MOOC SURENDETTEMENT"],
+  ["BILETOWICZ","STEPHANIE","stephanie.biletowicz.concilian@cgifinance.fr","MOOC SURENDETTEMENT"],
+  ["BOEYAERT","SOPHIE","sophie.boeyaert.concilian@cgifinance.fr","MOOC SURENDETTEMENT"],
+  ["BOUSSADIA","SABRINA","sabrina.boussadia.concilian@cgifinance.fr","MOOC SURENDETTEMENT"],
+  ["CUINGNET","SIMON","simon.cuingnet.concilian@cgifinance.fr","MOOC SURENDETTEMENT"],
+  ["D'ANGELO","GAETANO","gaetano.d-angelo.concilian@cgifinance.fr","MOOC SURENDETTEMENT"],
+  ["DA SILVA PEREIRA","SARAH","sarah.da-silva-pereira.concilian@cgifinance.fr","MOOC SURENDETTEMENT"],
+  ["DELEBASSEE","MAXIMILIEN","maximilien.delebassee.concilian@cgifinance.fr","MOOC SURENDETTEMENT"],
+  ["DELELIGNE","CLEMENCE","clemence.deleligne.concilian@cgifinance.fr","MOOC SURENDETTEMENT"],
+  ["DREVILLE","MARGAUX","margaux.dreville.concilian@cgifinance.fr","MOOC SURENDETTEMENT"],
+  ["DUQUENNE","PAULINE","pauline.duquenne.concilian@cgifinance.fr","MOOC SURENDETTEMENT"],
+  ["FAGNON","JULIANE","juliane.fagnon.concilian@cgifinance.fr","MOOC SURENDETTEMENT"],
+  ["FISCHER","DAVID","david.fischer.concilian@cgifinance.fr","MOOC SURENDETTEMENT"],
+  ["GAVOIS","CAMILLE","camille.gavois.concilian@cgifinance.fr","MOOC SURENDETTEMENT"],
+  ["HAMAJI","AZIZA","aziza.hamaji.concilian@cgifinance.fr","MOOC SURENDETTEMENT"],
+  ["HERBE","LOIC","loic.herbe.concilian@cgifinance.fr","MOOC SURENDETTEMENT"],
+  ["HERNAERT","SHANNON","shannon.hernaert.concilian@cgifinance.fr","MOOC SURENDETTEMENT"],
+  ["IANNELLO","ALLISSIA","allissia.iannello.concilian@cgifinance.fr","MOOC SURENDETTEMENT"],
+  ["KABOUB","AMEL","amel.kaboub.concilian@cgifinance.fr","MOOC SURENDETTEMENT"],
+  ["LECOEUVRE","OCEANE","oceane.lecoeuvre.concilian@cgifinance.fr","MOOC SURENDETTEMENT"],
+  ["RABAI","VIRGINIE","virginie.rabai.concilian@cgifinance.fr","MOOC SURENDETTEMENT"],
+  ["TAVERNIER","PERRINE","perrine.tavernier.concilian@cgifinance.fr","MOOC SURENDETTEMENT"],
+  ["TENTELIER","SEVERINE","severine.tentelier.concilian@cgifinance.fr","MOOC SURENDETTEMENT"],
+  ["VOLANT","JULIE","julie.volant.concilian@cgifinance.fr","MOOC SURENDETTEMENT"],
+  ["AREAL","PEGGY","peggy.areal.concilian@cgifinance.fr","MOOC PROCEDURES COLLECTIVES"],
+  ["CUINGNET","SIMON","simon.cuingnet.concilian@cgifinance.fr","MOOC PROCEDURES COLLECTIVES"],
+  ["DELEBASSEE","MAXIMILIEN","maximilien.delebassee.concilian@cgifinance.fr","MOOC PROCEDURES COLLECTIVES"],
+  ["DREVILLE","MARGAUX","margaux.dreville.concilian@cgifinance.fr","MOOC PROCEDURES COLLECTIVES"],
+  ["GAVOIS","CAMILLE","camille.gavois.concilian@cgifinance.fr","MOOC PROCEDURES COLLECTIVES"],
+  ["HAMAJI","AZIZA","aziza.hamaji.concilian@cgifinance.fr","MOOC PROCEDURES COLLECTIVES"],
+  ["IANNELLO","ALLISSIA","allissia.iannello.concilian@cgifinance.fr","MOOC PROCEDURES COLLECTIVES"],
+  ["KABOUB","AMEL","amel.kaboub.concilian@cgifinance.fr","MOOC PROCEDURES COLLECTIVES"],
+  ["TAVERNIER","PERRINE","perrine.tavernier.concilian@cgifinance.fr","MOOC PROCEDURES COLLECTIVES"],
+  ["VOLANT","JULIE","julie.volant.concilian@cgifinance.fr","MOOC PROCEDURES COLLECTIVES"],
+  ["ZIDOL GBODONON","OSIRIS RE","osiris-re.zidol.concilian@cgifinance.fr","MOOC PROCEDURES COLLECTIVES"],
+  ["AREAL","PEGGY","peggy.areal.concilian@cgifinance.fr","MOOC SUCCESSIONS"],
+  ["BILETOWICZ","STEPHANIE","stephanie.biletowicz.concilian@cgifinance.fr","MOOC SUCCESSIONS"],
+  ["BOEYAERT","SOPHIE","sophie.boeyaert.concilian@cgifinance.fr","MOOC SUCCESSIONS"],
+  ["BOUSSADIA","SABRINA","sabrina.boussadia.concilian@cgifinance.fr","MOOC SUCCESSIONS"],
+  ["CUINGNET","SIMON","simon.cuingnet.concilian@cgifinance.fr","MOOC SUCCESSIONS"],
+  ["D'ANGELO","GAETANO","gaetano.d-angelo.concilian@cgifinance.fr","MOOC SUCCESSIONS"],
+  ["DA SILVA PEREIRA","SARAH","sarah.da-silva-pereira.concilian@cgifinance.fr","MOOC SUCCESSIONS"],
+  ["DELEBASSEE","MAXIMILIEN","maximilien.delebassee.concilian@cgifinance.fr","MOOC SUCCESSIONS"],
+  ["DELELIGNE","CLEMENCE","clemence.deleligne.concilian@cgifinance.fr","MOOC SUCCESSIONS"],
+  ["DREVILLE","MARGAUX","margaux.dreville.concilian@cgifinance.fr","MOOC SUCCESSIONS"],
+  ["FAGNON","JULIANE","juliane.fagnon.concilian@cgifinance.fr","MOOC SUCCESSIONS"],
+  ["FISCHER","DAVID","david.fischer.concilian@cgifinance.fr","MOOC SUCCESSIONS"],
+  ["GAVOIS","CAMILLE","camille.gavois.concilian@cgifinance.fr","MOOC SUCCESSIONS"],
+  ["HAMAJI","AZIZA","aziza.hamaji.concilian@cgifinance.fr","MOOC SUCCESSIONS"],
+  ["HERBE","LOIC","loic.herbe.concilian@cgifinance.fr","MOOC SUCCESSIONS"],
+  ["HERNAERT","SHANNON","shannon.hernaert.concilian@cgifinance.fr","MOOC SUCCESSIONS"],
+  ["IANNELLO","ALLISSIA","allissia.iannello.concilian@cgifinance.fr","MOOC SUCCESSIONS"],
+  ["KABOUB","AMEL","amel.kaboub.concilian@cgifinance.fr","MOOC SUCCESSIONS"],
+  ["LECOEUVRE","OCEANE","oceane.lecoeuvre.concilian@cgifinance.fr","MOOC SUCCESSIONS"],
+  ["RABAI","VIRGINIE","virginie.rabai.concilian@cgifinance.fr","MOOC SUCCESSIONS"],
+  ["TAVERNIER","PERRINE","perrine.tavernier.concilian@cgifinance.fr","MOOC SUCCESSIONS"],
+  ["TENTELIER","SEVERINE","severine.tentelier.concilian@cgifinance.fr","MOOC SUCCESSIONS"],
+  ["VOLANT","JULIE","julie.volant.concilian@cgifinance.fr","MOOC SUCCESSIONS"],
+  ["ZIDOL GBODONON","OSIRIS RE","osiris-re.zidol.concilian@cgifinance.fr","MOOC SUCCESSIONS"],
+  ["AREAL","PEGGY","peggy.areal.concilian@cgifinance.fr","MOOC PROCESS AUTO"],
+  ["BILETOWICZ","STEPHANIE","stephanie.biletowicz.concilian@cgifinance.fr","MOOC PROCESS AUTO"],
+  ["BOUSSADIA","SABRINA","sabrina.boussadia.concilian@cgifinance.fr","MOOC PROCESS AUTO"],
+  ["CUINGNET","SIMON","simon.cuingnet.concilian@cgifinance.fr","MOOC PROCESS AUTO"],
+  ["GAVOIS","CAMILLE","camille.gavois.concilian@cgifinance.fr","MOOC PROCESS AUTO"],
+  ["HAMAJI","AZIZA","aziza.hamaji.concilian@cgifinance.fr","MOOC PROCESS AUTO"],
+  ["HERBE","LOIC","loic.herbe.concilian@cgifinance.fr","MOOC PROCESS AUTO"],
+  ["IANNELLO","ALLISSIA","allissia.iannello.concilian@cgifinance.fr","MOOC PROCESS AUTO"],
+  ["KABOUB","AMEL","amel.kaboub.concilian@cgifinance.fr","MOOC PROCESS AUTO"],
+  ["AREAL","PEGGY","peggy.areal.concilian@cgifinance.fr","MOOC GESTION DU TEMPS ET ORGANISATION"],
+  ["BALLENGHIEN","CATHY","cathy.ballenghien.concilian@cgifinance.fr","MOOC GESTION DU TEMPS ET ORGANISATION"],
+  ["BARON","MARGOT","margot.baron.concilian@cgifinance.fr","MOOC GESTION DU TEMPS ET ORGANISATION"],
+  ["BILETOWICZ","STEPHANIE","stephanie.biletowicz.concilian@cgifinance.fr","MOOC GESTION DU TEMPS ET ORGANISATION"],
+  ["BOEYAERT","SOPHIE","sophie.boeyaert.concilian@cgifinance.fr","MOOC GESTION DU TEMPS ET ORGANISATION"],
+  ["BOUSSADIA","SABRINA","sabrina.boussadia.concilian@cgifinance.fr","MOOC GESTION DU TEMPS ET ORGANISATION"],
+  ["CUINGNET","SIMON","simon.cuingnet.concilian@cgifinance.fr","MOOC GESTION DU TEMPS ET ORGANISATION"],
+  ["D'ANGELO","GAETANO","gaetano.d-angelo.concilian@cgifinance.fr","MOOC GESTION DU TEMPS ET ORGANISATION"],
+  ["DA SILVA PEREIRA","SARAH","sarah.da-silva-pereira.concilian@cgifinance.fr","MOOC GESTION DU TEMPS ET ORGANISATION"],
+  ["DELEBASSEE","MAXIMILIEN","maximilien.delebassee.concilian@cgifinance.fr","MOOC GESTION DU TEMPS ET ORGANISATION"],
+  ["DELELIGNE","CLEMENCE","clemence.deleligne.concilian@cgifinance.fr","MOOC GESTION DU TEMPS ET ORGANISATION"],
+  ["DREVILLE","MARGAUX","margaux.dreville.concilian@cgifinance.fr","MOOC GESTION DU TEMPS ET ORGANISATION"],
+  ["DUQUENNE","PAULINE","pauline.duquenne.concilian@cgifinance.fr","MOOC GESTION DU TEMPS ET ORGANISATION"],
+  ["FAGNON","JULIANE","juliane.fagnon.concilian@cgifinance.fr","MOOC GESTION DU TEMPS ET ORGANISATION"],
+  ["FISCHER","DAVID","david.fischer.concilian@cgifinance.fr","MOOC GESTION DU TEMPS ET ORGANISATION"],
+  ["GAVOIS","CAMILLE","camille.gavois.concilian@cgifinance.fr","MOOC GESTION DU TEMPS ET ORGANISATION"],
+  ["HAMAJI","AZIZA","aziza.hamaji.concilian@cgifinance.fr","MOOC GESTION DU TEMPS ET ORGANISATION"],
+  ["HERBE","LOIC","loic.herbe.concilian@cgifinance.fr","MOOC GESTION DU TEMPS ET ORGANISATION"],
+  ["HERNAERT","SHANNON","shannon.hernaert.concilian@cgifinance.fr","MOOC GESTION DU TEMPS ET ORGANISATION"],
+  ["IANNELLO","ALLISSIA","allissia.iannello.concilian@cgifinance.fr","MOOC GESTION DU TEMPS ET ORGANISATION"],
+  ["KABOUB","AMEL","amel.kaboub.concilian@cgifinance.fr","MOOC GESTION DU TEMPS ET ORGANISATION"],
+  ["LECOEUVRE","OCEANE","oceane.lecoeuvre.concilian@cgifinance.fr","MOOC GESTION DU TEMPS ET ORGANISATION"],
+  ["RABAI","VIRGINIE","virginie.rabai.concilian@cgifinance.fr","MOOC GESTION DU TEMPS ET ORGANISATION"],
+  ["TAVERNIER","PERRINE","perrine.tavernier.concilian@cgifinance.fr","MOOC GESTION DU TEMPS ET ORGANISATION"],
+  ["TENTELIER","SEVERINE","severine.tentelier.concilian@cgifinance.fr","MOOC GESTION DU TEMPS ET ORGANISATION"],
+  ["VOLANT","JULIE","julie.volant.concilian@cgifinance.fr","MOOC GESTION DU TEMPS ET ORGANISATION"],
+  ["BEN MOHAMED","Hazem","hazem.ben-mohamed.concilian@cgifinance.fr","MOOC SURENDETTEMENT"],
+  ["BOURAHLA","FATIMA","fatima.bourahla.concilian@cgifinance.fr","MOOC SURENDETTEMENT"],
+  ["BOURAHLA","FATIMA","fatima.bourahla.concilian@cgifinance.fr","MOOC SUCCESSIONS"],
+  ["BOURAHLA","FATIMA","fatima.bourahla.concilian@cgifinance.fr","MOOC PROCESS AUTO"],
+  ["NZIETCHUENG","SYLVIE LELE","sylvie-lele.nzietchueng.concilian@cgifinance.fr","MOOC SURENDETTEMENT"],
+  ["NZIETCHUENG","SYLVIE LELE","sylvie-lele.nzietchueng.concilian@cgifinance.fr","MOOC SUCCESSIONS"],
+  ["NZIETCHUENG","SYLVIE LELE","sylvie-lele.nzietchueng.concilian@cgifinance.fr","MOOC GESTION DU TEMPS ET ORGANISATION"],
+  ["BOURAHLA","FATIMA","fatima.bourahla.concilian@cgifinance.fr","MOOC GESTION DU TEMPS ET ORGANISATION"],
 ].map(r => ({ nom:r[0], prenom:r[1], email:r[2], mooc:r[3] }));
 
 const norm = s => (s||"").trim().toLowerCase();
 const valideEmail = e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test((e||"").trim());
 const esc = s => (s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+function dateFr(){
+  return new Date().toLocaleDateString("fr-FR",{ day:"2-digit", month:"long", year:"numeric" });
+}
+function horodatage(){
+  const d = new Date(), p = n => String(n).padStart(2,"0");
+  return d.getFullYear() + "-" + p(d.getMonth()+1) + "-" + p(d.getDate());
+}
 
 let state = [];
 try { const raw = localStorage.getItem(KEY); state = raw ? JSON.parse(raw) : SEED.slice(); }
@@ -164,7 +309,7 @@ if (!localStorage.getItem(KEY)) save();
 function save(){ try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e){} }
 function existe(email, mooc){ return state.some(i => norm(i.email)===norm(email) && i.mooc===mooc); }
 function ajouter(e){
-  if (state.length >= PLAFOND) return { ok:false, msg:"Plafond de 200 accès atteint. Aucun ajout possible." };
+  if (state.length >= PLAFOND) return { ok:false, msg:"Plafond de " + PLAFOND + " accès atteint. Aucun ajout possible." };
   if (existe(e.email, e.mooc)) return { ok:false, msg:"Ce stagiaire est déjà inscrit sur ce MOOC." };
   state.push(e); save(); return { ok:true };
 }
@@ -179,8 +324,14 @@ function stagiaires(){
   });
   return [...m.values()].sort((a,b)=>(a.nom+a.prenom).localeCompare(b.nom+b.prenom,"fr"));
 }
+function compteParMooc(){
+  const cnt = {}; MOOCS.forEach(m=>cnt[m.nom]=0);
+  state.forEach(i=>cnt[i.mooc]=(cnt[i.mooc]||0)+1);
+  return cnt;
+}
 
 function setMsg(type, text){ document.getElementById("msg").innerHTML = text ? `<div class="msg ${type}">${esc(text)}</div>` : ""; }
+function setMsg2(type, text){ document.getElementById("msg2").innerHTML = text ? `<div class="msg ${type}">${esc(text)}</div>` : ""; }
 
 function fillSelect(el){ el.innerHTML = MOOCS.map(m=>`<option value="${esc(m.nom)}">${esc(m.nom)}</option>`).join(""); }
 fillSelect(document.getElementById("i-mooc"));
@@ -207,7 +358,7 @@ function render(){
                                   : `<b style="color:#e11d48">${-restants}</b> accès au-delà de la limite`}</p>`;
 
   // Par MOOC
-  const cnt = {}; MOOCS.forEach(m=>cnt[m.nom]=0); state.forEach(i=>cnt[i.mooc]=(cnt[i.mooc]||0)+1);
+  const cnt = compteParMooc();
   const maxc = Math.max(1, ...MOOCS.map(m=>cnt[m.nom]));
   document.getElementById("parmooc").innerHTML = `<span class="label">Accès par MOOC</span>` +
     MOOCS.map(m=>`<div class="row"><span class="name" title="${esc(m.nom)}">${esc(m.nom.replace("MOOC ",""))}</span>
@@ -236,20 +387,194 @@ function render(){
       <td style="text-align:right"><button class="rm" data-action="remove" data-email="${esc(i.email)}" data-mooc="${esc(i.mooc)}">Retirer</button></td>
     </tr>`).join("");
 
+  majBandeauSauvegarde();
+
   document.querySelector('[data-action="add"]').disabled = plein;
   if (plein) document.querySelector('[data-action="add"]').textContent = "Plafond atteint";
 }
 
-function exportCSV(){
-  const head = "Nom;Prénom;Email;MOOC";
-  const lignes = state.map(i=>[i.nom,i.prenom,i.email,i.mooc].map(c=>`"${(c||"").replace(/"/g,'""')}"`).join(";"));
-  const csv = "\uFEFF" + [head,...lignes].join("\r\n");
-  const url = URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8;"}));
-  const a = document.createElement("a"); a.href=url; a.download="inscriptions_mooc.csv"; a.click();
+function telecharger(contenu, nomFichier, mime){
+  const url = URL.createObjectURL(new Blob([contenu],{type:mime}));
+  const a = document.createElement("a"); a.href=url; a.download=nomFichier; a.click();
   URL.revokeObjectURL(url);
 }
 
+const q = c => `"${(c||"").replace(/"/g,'""')}"`;
+
+function exportCSV(){
+  const head = ["Nom","Prénom","Email","MOOC"].map(q).join(";");
+  const lignes = state.map(i=>[i.nom,i.prenom,i.email,i.mooc].map(q).join(";"));
+  telecharger("\uFEFF" + [head,...lignes].join("\r\n"), "inscriptions_mooc_"+horodatage()+".csv", "text/csv;charset=utf-8;");
+  marquerSauvegarde();
+  setMsg2("ok", `Fichier de sauvegarde généré : ${state.length} lignes. Déposez-le sur votre Drive en écrasant le précédent.`);
+}
+
+/* ---------- Fichier d'import LMS (groupe unique 360Learning) ---------- */
+function genererImportLMS(){
+  const COLONNES = ["Email / Email","Role / Rôle *","Group ID / Identifiant groupe","Last Name / Nom",
+    "First Name / Prénom","Organization / Organisation","Title or Employment / Titre ou Fonction",
+    "Password / Mot de passe","Language / Langue *","Automatic deletion / Suppression automatique *",
+    "Additional information / Informations complémentaires"];
+  const st = stagiaires(); // 1 ligne par stagiaire, pas par accès
+  const lignes = st.map(s=>[s.email,"3",GROUP_ID,s.nom,s.prenom,ORGANISATION,"","","fr","",""]);
+  const csv = "\uFEFF" + [COLONNES.map(q).join(";"), ...lignes.map(l=>l.map(q).join(";"))].join("\r\n");
+  telecharger(csv, "import_lms_concilian_"+horodatage()+".csv", "text/csv;charset=utf-8;");
+  setMsg2("ok", `Fichier d'import généré : ${st.length} comptes stagiaires (1 ligne par personne), tous rattachés au groupe unique ${GROUP_ID}. L'affectation aux chemins de session se fait ensuite dans 360Learning.`);
+}
+
+/* ---------- Sauvegarde / restauration par fichier ---------- */
+function marquerSauvegarde(){
+  try { localStorage.setItem(KEY_SAVE, JSON.stringify({ ts:Date.now(), n:state.length })); } catch(e){}
+  majBandeauSauvegarde();
+}
+function majBandeauSauvegarde(){
+  const el = document.getElementById("sauvegarde"); if(!el) return;
+  let s = null;
+  try { s = JSON.parse(localStorage.getItem(KEY_SAVE)||"null"); } catch(e){}
+  if (!s) { el.className="msg warn"; el.innerHTML="Aucune sauvegarde fichier depuis l'ouverture de cet outil. Exportez le CSV et déposez-le sur votre Drive."; return; }
+  const d = new Date(s.ts);
+  const quand = d.toLocaleDateString("fr-FR") + " à " + d.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"});
+  if (s.n === state.length) { el.className="msg ok"; el.innerHTML = `Sauvegarde fichier à jour — ${quand} (${s.n} accès).`; }
+  else { el.className="msg warn"; el.innerHTML = `Modifications non sauvegardées : ${state.length} accès en mémoire contre ${s.n} lors du dernier export (${quand}). Exportez le CSV.`; }
+}
+
+function parseCSV(txt){
+  txt = txt.replace(/^\uFEFF/,"");
+  const lignes=[]; let champ="", ligne=[], dq=false;
+  for (let i=0;i<txt.length;i++){
+    const c=txt[i];
+    if (dq){
+      if (c==='"'){ if (txt[i+1]==='"'){ champ+='"'; i++; } else dq=false; }
+      else champ+=c;
+    } else if (c==='"') dq=true;
+    else if (c===';'||c===','||c==='\t'){ ligne.push(champ); champ=""; }
+    else if (c==='\n'){ ligne.push(champ); lignes.push(ligne); ligne=[]; champ=""; }
+    else if (c!=='\r') champ+=c;
+  }
+  if (champ!==""||ligne.length){ ligne.push(champ); lignes.push(ligne); }
+  return lignes.filter(l=>l.some(c=>c.trim()!==""));
+}
+
+function chargerFichier(file){
+  const lecteur = new FileReader();
+  lecteur.onload = () => {
+    const lignes = parseCSV(String(lecteur.result));
+    if (!lignes.length) return setMsg2("err","Fichier vide ou illisible.");
+    const entete = lignes[0].map(c=>norm(c));
+    const debut = entete.includes("email") ? 1 : 0; // saute la ligne d'en-tête si présente
+    const nomsMooc = MOOCS.map(m=>m.nom);
+    const nouveau=[]; const vus=new Set(); let inconnus=0, invalides=0, doublons=0;
+    for (let i=debut;i<lignes.length;i++){
+      const l=lignes[i];
+      if (l.length<4){ invalides++; continue; }
+      const nom=l[0].trim(), prenom=l[1].trim(), email=l[2].trim(), mooc=l[3].trim().toUpperCase();
+      if (!valideEmail(email)){ invalides++; continue; }
+      if (!nomsMooc.includes(mooc)){ inconnus++; continue; }
+      const cle = norm(email)+"|"+mooc;
+      if (vus.has(cle)){ doublons++; continue; }
+      vus.add(cle); nouveau.push({nom,prenom,email,mooc});
+    }
+    if (!nouveau.length) return setMsg2("err","Aucune ligne exploitable dans ce fichier.");
+    const ok = confirm(`Le fichier contient ${nouveau.length} accès valides.\n\nIl va REMPLACER les ${state.length} accès actuellement en mémoire.\n\nContinuer ?`);
+    if (!ok) return setMsg2("warn","Chargement annulé, les données en mémoire sont conservées.");
+    state = nouveau; save(); marquerSauvegarde(); render();
+    const alertes=[]; if(doublons) alertes.push(`${doublons} doublon(s) ignoré(s)`);
+    if(inconnus) alertes.push(`${inconnus} ligne(s) avec un MOOC non reconnu`);
+    if(invalides) alertes.push(`${invalides} ligne(s) illisible(s)`);
+    setMsg2(alertes.length?"warn":"ok", `${nouveau.length} accès chargés.` + (alertes.length?` Attention : ${alertes.join(" · ")}.`:""));
+  };
+  lecteur.onerror = () => setMsg2("err","Lecture du fichier impossible.");
+  lecteur.readAsText(file, "UTF-8");
+}
+
+/* ---------- PDF de suivi (charte TMK Performances) ---------- */
+function genererPDF(){
+  const total = state.length, restants = PLAFOND - total, st = stagiaires(), cnt = compteParMooc();
+  const etat = total>PLAFOND ? "Dépassement" : (total===PLAFOND ? "Plafond atteint" : (restants<=20 ? "Bientôt plein" : "Dans la limite contractuelle"));
+
+  const ligneMooc = MOOCS.map(m=>`<tr><td>${esc(m.nom.replace("MOOC ",""))}</td>
+      <td class="num">${cnt[m.nom]}</td>
+      <td class="num">${total ? Math.round(cnt[m.nom]/total*100) : 0} %</td></tr>`).join("");
+
+  const ligneStag = st.length===0
+    ? `<tr><td colspan="${MOOCS.length+3}" style="text-align:center;padding:16px;">Aucun stagiaire enregistré.</td></tr>`
+    : st.map(s=>`<tr><td class="nom">${esc(s.nom)}</td><td>${esc(s.prenom)}</td>` +
+        MOOCS.map(m=>`<td class="coche">${s.moocs.has(m.nom)?"&#10003;":"&middot;"}</td>`).join("") +
+        `<td class="num">${s.moocs.size}</td></tr>`).join("");
+
+  const doc = `<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><title>Suivi des acces MOOC — Concilian</title>
+<style>
+  @page { size: A4 portrait; margin: 14mm 12mm 18mm 12mm; }
+  * { box-sizing:border-box; }
+  body { font-family: Helvetica, Arial, sans-serif; color:#3C3C3C; font-size:9.5pt; margin:0; }
+  .bandeau { background:#5E1349; color:#fff; padding:10px 14px; }
+  .bandeau .marque { font-size:8pt; letter-spacing:.16em; text-transform:uppercase; opacity:.85; }
+  .bandeau h1 { font-size:15pt; margin:2px 0 0; font-weight:700; }
+  .bandeau .sstitre { font-size:9pt; margin-top:2px; opacity:.9; }
+  .meta { display:flex; justify-content:space-between; font-size:8pt; color:#8A7A85; padding:6px 2px 0; border-bottom:1px solid #E8DCE5; margin-bottom:12px; }
+  h2 { font-size:10pt; color:#8C1E70; text-transform:uppercase; letter-spacing:.08em; margin:16px 0 6px; }
+  .kpis { display:flex; gap:8px; margin-bottom:4px; }
+  .kpi { flex:1; background:#F4E6EE; border-left:3px solid #8C1E70; padding:8px 10px; }
+  .kpi .v { font-size:17pt; font-weight:700; color:#5E1349; line-height:1.1; }
+  .kpi .l { font-size:7.5pt; text-transform:uppercase; letter-spacing:.06em; color:#8A7A85; margin-top:2px; }
+  table { width:100%; border-collapse:collapse; font-size:9pt; }
+  th { background:#5E1349; color:#fff; text-align:left; padding:6px 7px; font-size:8pt; font-weight:600; }
+  th.c, td.coche, td.num, th.num { text-align:center; }
+  td { padding:5px 7px; border-bottom:1px solid #E8DCE5; }
+  tbody tr:nth-child(even) td { background:#FAF6F8; }
+  td.nom { font-weight:700; color:#283C28; }
+  td.coche { color:#8C1E70; font-weight:700; }
+  thead { display:table-header-group; }
+  tr { page-break-inside:avoid; }
+  .etat { display:inline-block; font-size:8pt; font-weight:700; color:#5E1349; background:#F4E6EE; border:1px solid #C77BAA; border-radius:3px; padding:2px 8px; }
+  .pied { position:fixed; bottom:6mm; left:0; right:0; text-align:center; font-size:7.5pt; color:#8A7A85; }
+  .note { font-size:8pt; color:#8A7A85; margin-top:6px; }
+</style></head><body>
+  <div class="bandeau">
+    <div class="marque">TMK Performances</div>
+    <h1>Suivi des accès aux MOOC</h1>
+    <div class="sstitre">${esc(ORGANISATION)} — 1 accès = 1 stagiaire sur 1 MOOC</div>
+  </div>
+  <div class="meta"><span>Édité le ${dateFr()}</span><span class="etat">${etat}</span></div>
+
+  <h2>Synthèse</h2>
+  <div class="kpis">
+    <div class="kpi"><div class="v">${total}</div><div class="l">Accès consommés</div></div>
+    <div class="kpi"><div class="v">${PLAFOND}</div><div class="l">Plafond contractuel</div></div>
+    <div class="kpi"><div class="v">${restants>=0?restants:0}</div><div class="l">Accès disponibles</div></div>
+    <div class="kpi"><div class="v">${st.length}</div><div class="l">Stagiaires distincts</div></div>
+  </div>
+  ${restants<0 ? `<p class="note"><b>${-restants} accès au-delà de la limite contractuelle.</b></p>` : ``}
+
+  <h2>Répartition par MOOC</h2>
+  <table><thead><tr><th>MOOC</th><th class="num">Accès</th><th class="num">Part</th></tr></thead>
+  <tbody>${ligneMooc}</tbody></table>
+
+  <h2>Matrice stagiaires / MOOC</h2>
+  <table><thead><tr><th>Nom</th><th>Prénom</th>${MOOCS.map(m=>`<th class="c">${esc(m.court)}</th>`).join("")}<th class="num">Nb</th></tr></thead>
+  <tbody>${ligneStag}</tbody></table>
+
+  <div class="pied">TMK Performances - N° Siret : 49841924100027 - Code NAF : 8559A</div>
+</body></html>`;
+
+  const cadre = document.getElementById("zone-impression");
+  cadre.srcdoc = doc;
+  cadre.onload = () => {
+    try {
+      cadre.contentWindow.focus();
+      cadre.contentWindow.print();
+      setMsg2("ok", "Fenêtre d'impression ouverte : choisissez « Enregistrer au format PDF » comme destination.");
+    } catch(e){ setMsg2("err","Impression impossible dans ce navigateur. Utilisez Ctrl+P depuis la page."); }
+  };
+}
+
 // Pré-remplissage du nom/prénom si l'email est déjà connu
+document.getElementById("i-fichier").addEventListener("change", e=>{
+  const f = e.target.files && e.target.files[0];
+  if (f) chargerFichier(f);
+  e.target.value = "";
+});
+
 document.getElementById("i-email").addEventListener("input", e=>{
   const t = stagiaires().find(s=>norm(s.email)===norm(e.target.value));
   if (t && !document.getElementById("i-nom").value && !document.getElementById("i-prenom").value){
@@ -310,6 +635,9 @@ document.addEventListener("click", e=>{
   }
   else if (a==="remove"){ retirer(el.dataset.email, el.dataset.mooc); }
   else if (a==="export"){ exportCSV(); }
+  else if (a==="pdf"){ genererPDF(); }
+  else if (a==="import-lms"){ genererImportLMS(); }
+  else if (a==="charger"){ document.getElementById("i-fichier").click(); }
 });
 
 render();
